@@ -295,10 +295,15 @@ footer {
         <label for="myName">Your name (shown in SOS alerts):</label>
         <input id="myName" placeholder="Your Name" oninput="saveMyName()">
 
+        <label for="appPin">App access code (needed for automatic WhatsApp alerts):</label>
+        <input id="appPin" type="password" autocomplete="off"
+               placeholder="App access code" oninput="saveAppPin()">
+
         <p>
-            Telegram alerts are sent automatically when you press SOS.
-            Each contact must open their invite link and press
-            <strong>Start</strong> in Telegram once.
+            When you press SOS, every contact gets an automatic WhatsApp
+            message, and contacts linked on Telegram also get a Telegram
+            alert. To link a contact on Telegram, send them their invite
+            and ask them to press <strong>Start</strong>.
         </p>
 
         <input id="contactName" placeholder="Contact Name">
@@ -837,10 +842,21 @@ function saveMyName() {
         document.getElementById("myName").value.trim().slice(0, 40));
 }
 
+function getAppPin() {
+    return localStorage.getItem("ssw_app_pin") || "";
+}
+
+function saveAppPin() {
+    localStorage.setItem("ssw_app_pin",
+        document.getElementById("appPin").value.trim());
+}
+
 /* TELEGRAM */
 
 /* Bot username from the server; false when Telegram is not set up there. */
 let telegramBot = null;
+/* Whether automatic WhatsApp alerts are set up on the server. */
+let whatsappEnabled = false;
 
 async function loadTelegramConfig() {
     if (telegramBot !== null) return telegramBot;
@@ -848,6 +864,7 @@ async function loadTelegramConfig() {
         const response = await fetch("/api/config");
         const data = await response.json();
         telegramBot = response.ok && data.botUsername ? data.botUsername : false;
+        whatsappEnabled = Boolean(response.ok && data.whatsapp);
     } catch (error) {
         telegramBot = false;
     }
@@ -978,19 +995,28 @@ function checkPendingInvites() {
     });
 }
 
-/* Sends the SOS to linked Telegram contacts through the server. */
-async function sendTelegramSOS(location) {
-    const recipients = getSaved("ssw_contacts", [])
+/* Sends the SOS through the server: Telegram to linked contacts,
+   WhatsApp to every contact's phone number. */
+async function sendServerSOS(location) {
+    await loadTelegramConfig();
+
+    const contacts = getSaved("ssw_contacts", []);
+
+    const recipients = contacts
         .filter(c => c.tg && c.tg.chatId)
         .map(c => ({ chatId: c.tg.chatId, sig: c.tg.sig }));
 
-    if (!recipients.length) return { none: true };
+    const phones = whatsappEnabled ? contacts.map(c => c.phone) : [];
+
+    if (!recipients.length && !phones.length) return { none: true };
 
     try {
         const response = await fetch("/api/sos", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: getMyName(), location, recipients })
+            body: JSON.stringify({
+                name: getMyName(), location, recipients, phones, pin: getAppPin()
+            })
         });
         const data = await response.json();
         if (!response.ok) return { error: data.error || "server error" };
@@ -998,6 +1024,14 @@ async function sendTelegramSOS(location) {
     } catch (error) {
         return { error: "no internet connection or server unreachable" };
     }
+}
+
+function describeChannel(label, result) {
+    if (!result) return "";
+    if (result.error) return "⚠ " + label + " failed: " + result.error + ". ";
+    return (result.sent ? "✅ " : "⚠ ") + label + " sent automatically to " +
+        result.sent + " contact" + (result.sent === 1 ? "" : "s") + "." +
+        (result.failed ? " " + result.failed + " could not be reached." : "") + " ";
 }
 
 /* SOS */
@@ -1019,22 +1053,21 @@ async function sendSOS() {
     localStorage.setItem("ssw_history", JSON.stringify(history));
     displayHistory();
 
-    sosMessage.textContent = "Sending Telegram alerts...";
+    sosMessage.textContent = "Sending alerts to your contacts...";
 
     const text = buildSOSText(location);
     showSOSActions(text);
 
-    const telegram = await sendTelegramSOS(location);
+    const result = await sendServerSOS(location);
 
     let status;
-    if (telegram.none) {
-        status = "No contacts are linked on Telegram, so no alert was sent automatically.";
-    } else if (telegram.error) {
-        status = "⚠ Telegram alert failed: " + telegram.error + ".";
+    if (result.none) {
+        status = "No alert was sent automatically: add contacts first.";
+    } else if (result.error) {
+        status = "⚠ Automatic alerts failed: " + result.error + ".";
     } else {
-        status = "✅ Telegram SOS sent automatically to " + telegram.sent +
-            " contact" + (telegram.sent === 1 ? "" : "s") + "." +
-            (telegram.failed ? " " + telegram.failed + " could not be reached." : "");
+        status = describeChannel("WhatsApp", result.whatsapp) +
+                 describeChannel("Telegram", result.telegram);
     }
 
     status += location
@@ -1516,6 +1549,7 @@ displayHistory();
 updateNetworkStatus();
 loadKnownDevices();
 document.getElementById("myName").value = getMyName();
+document.getElementById("appPin").value = getAppPin();
 loadTelegramConfig().then(() => {
     displayContacts();
     checkPendingInvites();
