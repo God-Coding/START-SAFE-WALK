@@ -292,6 +292,15 @@ footer {
     <div class="card">
         <h2 data-t="contactsTitle">Trusted Emergency Contacts</h2>
 
+        <label for="myName">Your name (shown in SOS alerts):</label>
+        <input id="myName" placeholder="Your Name" oninput="saveMyName()">
+
+        <p>
+            Telegram alerts are sent automatically when you press SOS.
+            Each contact must open their invite link and press
+            <strong>Start</strong> in Telegram once.
+        </p>
+
         <input id="contactName" placeholder="Contact Name">
         <input id="contactPhone" type="tel" placeholder="Phone Number">
 
@@ -745,6 +754,8 @@ function showSection(id) {
     });
 
     document.getElementById(id).classList.remove("hidden");
+
+    if (id === "contacts") checkPendingInvites();
 }
 
 /* LOCAL STORAGE */
@@ -803,13 +814,190 @@ function displayContacts() {
         remove.onclick = () => {
             const updated = getSaved("ssw_contacts", []);
             updated.splice(index, 1);
-            localStorage.setItem("ssw_contacts", JSON.stringify(updated));
+            saveContacts(updated);
             displayContacts();
         };
 
         div.append(details, remove);
+        div.appendChild(telegramRow(contact, index));
         list.appendChild(div);
     });
+}
+
+function saveContacts(contacts) {
+    localStorage.setItem("ssw_contacts", JSON.stringify(contacts));
+}
+
+function getMyName() {
+    return localStorage.getItem("ssw_my_name") || "";
+}
+
+function saveMyName() {
+    localStorage.setItem("ssw_my_name",
+        document.getElementById("myName").value.trim().slice(0, 40));
+}
+
+/* TELEGRAM */
+
+/* Bot username from the server; false when Telegram is not set up there. */
+let telegramBot = null;
+
+async function loadTelegramConfig() {
+    if (telegramBot !== null) return telegramBot;
+    try {
+        const response = await fetch("/api/config");
+        const data = await response.json();
+        telegramBot = response.ok && data.botUsername ? data.botUsername : false;
+    } catch (error) {
+        telegramBot = false;
+    }
+    return telegramBot;
+}
+
+function randomCode() {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function inviteLink(code) {
+    return "https://t.me/" + telegramBot + "?start=" + code;
+}
+
+function inviteText(code) {
+    return "Hi! I have added you as my emergency contact in START SAFE WALK. " +
+        "Please open this link and press START in Telegram, so you get my " +
+        "SOS alerts and location: " + inviteLink(code);
+}
+
+function telegramRow(contact, index) {
+    const row = document.createElement("div");
+    const tg = contact.tg;
+
+    const note = document.createElement("p");
+    row.appendChild(note);
+
+    const addButton = (label, cls, handler) => {
+        const b = document.createElement("button");
+        b.className = "btn " + cls;
+        b.textContent = label;
+        b.onclick = handler;
+        row.appendChild(b);
+    };
+
+    const addLink = (label, cls, href) => {
+        const a = document.createElement("a");
+        a.className = "btn " + cls;
+        a.style.display = "inline-block";
+        a.style.textDecoration = "none";
+        a.textContent = label;
+        a.href = href;
+        if (href.startsWith("https:")) a.target = "_blank";
+        row.appendChild(a);
+    };
+
+    if (tg && tg.chatId) {
+        note.textContent = "Telegram: linked ✓ (" + (tg.telegramName || "Telegram") +
+            "). They get SOS alerts automatically.";
+        addButton("Unlink Telegram", "", () => {
+            const updated = getSaved("ssw_contacts", []);
+            delete updated[index].tg;
+            saveContacts(updated);
+            displayContacts();
+        });
+    } else if (telegramBot === null) {
+        note.textContent = "Telegram: checking...";
+    } else if (telegramBot === false) {
+        note.textContent = "Telegram alerts are not available right now.";
+    } else if (tg && tg.code) {
+        note.textContent = "Telegram: invite created. Send it to " + contact.name +
+            " and ask them to press Start.";
+        const text = inviteText(tg.code);
+        addLink("Send invite on WhatsApp", "green",
+            "https://wa.me/" + toWhatsAppNumber(contact.phone) +
+            "?text=" + encodeURIComponent(text));
+        addLink("Send invite by SMS", "orange",
+            smsLink([contact.phone.replace(/[^\d+]/g, "")], text));
+        addButton("Copy link", "", () => {
+            navigator.clipboard.writeText(text)
+                .then(() => alert("Invite copied."))
+                .catch(() => prompt("Copy this invite:", text));
+        });
+        addButton("Check if linked", "", () => checkInvite(tg.code, false));
+    } else {
+        note.textContent = "Telegram: not linked.";
+        addButton("Set up Telegram alerts", "green", () => {
+            const updated = getSaved("ssw_contacts", []);
+            updated[index].tg = { code: randomCode() };
+            saveContacts(updated);
+            displayContacts();
+        });
+    }
+
+    return row;
+}
+
+async function checkInvite(code, quiet) {
+    if (!(await loadTelegramConfig())) return;
+
+    try {
+        const response = await fetch(
+            "/api/telegram-link?code=" + encodeURIComponent(code) +
+            "&name=" + encodeURIComponent(getMyName())
+        );
+        const data = await response.json();
+
+        if (!response.ok) throw new Error(data.error || "server error");
+
+        const contacts = getSaved("ssw_contacts", []);
+        const contact = contacts.find(c => c.tg && c.tg.code === code);
+        if (!contact) return;
+
+        if (data.linked) {
+            contact.tg = {
+                code,
+                chatId: data.chatId,
+                sig: data.sig,
+                telegramName: data.telegramName
+            };
+            saveContacts(contacts);
+            displayContacts();
+            if (!quiet) alert(contact.name + " is now linked on Telegram.");
+        } else if (!quiet) {
+            alert(contact.name + " has not pressed Start yet. Ask them to open " +
+                  "the invite link in Telegram and press Start, then check again.");
+        }
+    } catch (error) {
+        if (!quiet) alert("Could not check the invite: " + error.message);
+    }
+}
+
+function checkPendingInvites() {
+    getSaved("ssw_contacts", []).forEach(c => {
+        if (c.tg && c.tg.code && !c.tg.chatId) checkInvite(c.tg.code, true);
+    });
+}
+
+/* Sends the SOS to linked Telegram contacts through the server. */
+async function sendTelegramSOS(location) {
+    const recipients = getSaved("ssw_contacts", [])
+        .filter(c => c.tg && c.tg.chatId)
+        .map(c => ({ chatId: c.tg.chatId, sig: c.tg.sig }));
+
+    if (!recipients.length) return { none: true };
+
+    try {
+        const response = await fetch("/api/sos", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: getMyName(), location, recipients })
+        });
+        const data = await response.json();
+        if (!response.ok) return { error: data.error || "server error" };
+        return data;
+    } catch (error) {
+        return { error: "no internet connection or server unreachable" };
+    }
 }
 
 /* SOS */
@@ -831,12 +1019,30 @@ async function sendSOS() {
     localStorage.setItem("ssw_history", JSON.stringify(history));
     displayHistory();
 
+    sosMessage.textContent = "Sending Telegram alerts...";
+
     const text = buildSOSText(location);
     showSOSActions(text);
 
-    sosMessage.textContent = location
-        ? "Location found. Press a button below to send your SOS message. If you are in immediate danger, call 112."
-        : "Could not get your location; the message will be sent without it. Press a button below to send it. If you are in immediate danger, call 112.";
+    const telegram = await sendTelegramSOS(location);
+
+    let status;
+    if (telegram.none) {
+        status = "No contacts are linked on Telegram, so no alert was sent automatically.";
+    } else if (telegram.error) {
+        status = "⚠ Telegram alert failed: " + telegram.error + ".";
+    } else {
+        status = "✅ Telegram SOS sent automatically to " + telegram.sent +
+            " contact" + (telegram.sent === 1 ? "" : "s") + "." +
+            (telegram.failed ? " " + telegram.failed + " could not be reached." : "");
+    }
+
+    status += location
+        ? " Your location was included."
+        : " Your location could not be found.";
+    status += " You can also send an SMS or WhatsApp message below. If you are in immediate danger, call 112.";
+
+    sosMessage.textContent = status;
 }
 
 /* Current location as "lat,lon"; falls back to the last saved one. */
@@ -1309,6 +1515,11 @@ displayContacts();
 displayHistory();
 updateNetworkStatus();
 loadKnownDevices();
+document.getElementById("myName").value = getMyName();
+loadTelegramConfig().then(() => {
+    displayContacts();
+    checkPendingInvites();
+});
 
 </script>
 
