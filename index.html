@@ -1031,7 +1031,9 @@ function describeChannel(label, result) {
     if (result.error) return "⚠ " + label + " failed: " + result.error + ". ";
     return (result.sent ? "✅ " : "⚠ ") + label + " sent automatically to " +
         result.sent + " contact" + (result.sent === 1 ? "" : "s") + "." +
-        (result.failed ? " " + result.failed + " could not be reached." : "") + " ";
+        (result.failed ? " " + result.failed + " could not be reached" +
+            (result.errors && result.errors.length
+                ? " (" + result.errors.join("; ") + ")" : "") + "." : "") + " ";
 }
 
 /* SOS */
