@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>START SAFE WALK</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background: #f4f6fb;
+    color: #222;
+}
+
+header {
+    background: #39256b;
+    color: white;
+    padding: 20px;
+    text-align: center;
+}
+
+header h1 {
+    margin-bottom: 7px;
+}
+
+nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    background: #241746;
+}
+
+nav button {
+    background: transparent;
+    border: none;
+    color: white;
+    padding: 13px 15px;
+    cursor: pointer;
+}
+
+nav button:hover {
+    background: #6043a1;
+}
+
+.container {
+    max-width: 1050px;
+    margin: auto;
+    padding: 20px;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    margin: 15px 0;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px #00000012;
+}
+
+h2 {
+    color: #39256b;
+    margin-bottom: 12px;
+}
+
+p {
+    line-height: 1.6;
+    margin: 7px 0;
+}
+
+input, select {
+    width: 100%;
+    padding: 11px;
+    margin: 8px 0;
+    border: 1px solid #ccc;
+    border-radius: 7px;
+}
+
+.btn {
+    border: none;
+    border-radius: 7px;
+    padding: 12px 17px;
+    margin: 6px 4px 6px 0;
+    cursor: pointer;
+    color: white;
+    background: #51358d;
+    font-size: 14px;
+}
+
+.btn:hover {
+    opacity: .85;
+}
+
+.red {
+    background: #d71938;
+}
+
+.green {
+    background: #16834c;
+}
+
+.orange {
+    background: #d17a13;
+}
+
+.hidden {
+    display: none !important;
+}
+
+#languageScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: linear-gradient(135deg, #39256b, #8260bd);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.language-box {
+    background: white;
+    width: 100%;
+    max-width: 420px;
+    padding: 30px;
+    border-radius: 16px;
+    text-align: center;
+}
+
+.language-box h2 {
+    margin-bottom: 12px;
+}
+
+.language-box .btn {
+    width: 100%;
+    margin-top: 12px;
+}
+
+#sosButton {
+    display: block;
+    margin: 20px auto;
+    width: 170px;
+    height: 170px;
+    border-radius: 50%;
+    background: #df1638;
+    color: white;
+    font-size: 27px;
+    font-weight: bold;
+    border: 8px solid #f7b7c3;
+    cursor: pointer;
+    box-shadow: 0 5px 20px #df163855;
+}
+
+#sosButton:active {
+    transform: scale(.96);
+}
+
+.status {
+    background: #eee9f8;
+    padding: 12px;
+    border-radius: 8px;
+    margin-top: 10px;
+}
+
+ul {
+    padding-left: 22px;
+    line-height: 1.8;
+}
+
+footer {
+    text-align: center;
+    padding: 20px;
+    background: #241746;
+    color: white;
+    margin-top: 30px;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- LANGUAGE SELECTION: SHOWN ON EVERY PAGE LOAD -->
+
+<div id="languageScreen">
+    <div class="language-box">
+        <h2>START SAFE WALK</h2>
+        <p id="chooseText">Please select your preferred language</p>
+
+        <select id="languageSelect">
+            <option value="en">English</option>
+            <option value="te">తెలుగు (Telugu)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="ta">தமிழ் (Tamil)</option>
+            <option value="ml">മലയാളം (Malayalam)</option>
+        </select>
+
+        <button class="btn" onclick="startApplication()" id="continueText">
+            Continue
+        </button>
+    </div>
+</div>
+
+<header>
+    <h1>🛡️ START SAFE WALK</h1>
+    <p id="tagline">Your Personal Women Safety Application</p>
+</header>
+
+<nav>
+    <button onclick="showSection('home')" data-t="home">Home</button>
+    <button onclick="showSection('sos')" data-t="sos">SOS</button>
+    <button onclick="showSection('contacts')" data-t="contacts">Contacts</button>
+    <button onclick="showSection('maps')" data-t="maps">Maps</button>
+    <button onclick="showSection('bluetooth')" data-t="bluetooth">Bluetooth</button>
+    <button onclick="showSection('offline')" data-t="offline">Offline Mode</button>
+    <button onclick="showSection('history')" data-t="history">History</button>
+    <button onclick="showSection('info')" data-t="info">Information</button>
+</nav>
+
+<main class="container">
+
+<!-- HOME -->
+
+<section id="home" class="page">
+    <div class="card">
+        <h2 data-t="welcome">Welcome to START SAFE WALK</h2>
+        <p data-t="welcomeDesc">
+            A personal safety application designed to help users access
+            emergency tools, location services and trusted contacts.
+        </p>
+        <div class="status">
+            <b data-t="internet">Internet Status:</b>
+            <span id="networkStatus">Checking...</span>
+        </div>
+        <div class="status">
+            <b data-t="gps">GPS Status:</b>
+            <span id="gpsStatus">Not checked</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2 data-t="quick">Quick Actions</h2>
+        <button class="btn red" onclick="showSection('sos')" data-t="sos">
+            SOS Emergency
+        </button>
+        <button class="btn" onclick="showSection('contacts')" data-t="contacts">
+            Trusted Contacts
+        </button>
+        <button class="btn" onclick="showSection('bluetooth')" data-t="bluetooth">
+            Bluetooth Connection
+        </button>
+        <button class="btn" onclick="showSection('maps')" data-t="maps">
+            My Location
+        </button>
+    </div>
+</section>
+
+<!-- SOS -->
+
+<section id="sos" class="page hidden">
+    <div class="card">
+        <h2 data-t="emergency">Emergency SOS</h2>
+        <p data-t="sosDesc">
+            Press the button below to create an emergency record and
+            display your current location.
+        </p>
+
+        <button id="sosButton" onclick="sendSOS()">SOS</button>
+
+        <p id="sosMessage" class="status">
+            Your emergency status will appear here.
+        </p>
+
+        <div id="sosActions" class="hidden">
+            <p id="sosPreview" class="status"></p>
+            <div id="sosButtons"></div>
+        </div>
+
+        <button class="btn red" onclick="callEmergency()">
+            <span data-t="call112">Call Emergency Number 112</span>
+        </button>
+    </div>
+</section>
+
+<!-- CONTACTS -->
+
+<section id="contacts" class="page hidden">
+    <div class="card">
+        <h2 data-t="contactsTitle">Trusted Emergency Contacts</h2>
+
+        <input id="contactName" placeholder="Contact Name">
+        <input id="contactPhone" type="tel" placeholder="Phone Number">
+
+        <button class="btn green" onclick="addContact()" data-t="addContact">
+            Add Contact
+        </button>
+
+        <div id="contactList"></div>
+    </div>
+</section>
+
+<!-- MAPS -->
+
+<section id="maps" class="page hidden">
+    <div class="card">
+        <h2 data-t="locationTitle">My Current Location</h2>
+
+        <button class="btn green" onclick="getLocation()" data-t="getLocation">
+            Get My Location
+        </button>
+
+        <p id="locationResult" class="status">
+            Location not yet retrieved.
+        </p>
+
+        <button class="btn" onclick="openMaps()" data-t="openMaps">
+            Open Google Maps
+        </button>
+    </div>
+</section>
+
+<!-- BLUETOOTH -->
+
+<section id="bluetooth" class="page hidden">
+    <div class="card">
+        <h2 data-t="bluetoothTitle">Bluetooth & Device Connection</h2>
+
+        <p data-t="bluetoothDesc">
+            Would you like to connect a Bluetooth safety device or connect
+            another mobile phone?
+        </p>
+
+        <label data-t="deviceChoice">Select connection type:</label>
+
+        <select id="connectionType" onchange="changeConnectionType()">
+            <option value="bluetooth" data-t="bluetoothOption">
+                Bluetooth Device
+            </option>
+            <option value="phone" data-t="phoneOption">
+                Another Mobile Phone
+            </option>
+        </select>
+
+        <div id="bluetoothDetails">
+            <h3 data-t="bluetoothDevice">Connect Bluetooth Device</h3>
+            <p data-t="bluetoothDeviceDesc">
+                Connect a supported Bluetooth device such as a wearable
+                safety button or other compatible device.
+            </p>
+            <button class="btn green" onclick="connectBluetooth()" data-t="connectBluetooth">
+                Search Bluetooth Devices
+            </button>
+        </div>
+
+        <div id="phoneDetails" class="hidden">
+            <h3 data-t="phoneConnect">Connect Another Mobile Phone</h3>
+            <p data-t="phoneDesc">
+                Use this option to learn about pairing your phone with
+                another mobile device.
+            </p>
+            <button class="btn" onclick="showPhoneInstructions()" data-t="phoneInstructions">
+                Show Connection Instructions
+            </button>
+        </div>
+
+        <p id="bluetoothStatus" class="status">
+            No device connected.
+        </p>
+
+        <div id="deviceList"></div>
+
+        <p data-t="bluetoothNote">
+            Note: Browser Bluetooth support depends on your browser,
+            operating system and device. This demonstration does not
+            automatically transmit SOS alerts to connected devices.
+        </p>
+    </div>
+</section>
+
+<!-- OFFLINE MODE -->
+
+<section id="offline" class="page hidden">
+    <div class="card">
+        <h2 data-t="offlineTitle">Offline Safety Mode</h2>
+
+        <p data-t="offlineDesc">
+            When internet access is unavailable, this application can
+            store emergency records locally in this browser.
+        </p>
+
+        <div class="status">
+            <b data-t="connection">Connection:</b>
+            <span id="offlineStatus"></span>
+        </div>
+
+        <p data-t="offlineFeatures">Offline features:</p>
+        <ul>
+            <li data-t="offline1">Store emergency history locally.</li>
+            <li data-t="offline2">View previously saved contacts.</li>
+            <li data-t="offline3">Show the last retrieved location.</li>
+            <li data-t="offline4">Keep emergency records until they can be reviewed.</li>
+        </ul>
+    </div>
+</section>
+
+<!-- HISTORY -->
+
+<section id="history" class="page hidden">
+    <div class="card">
+        <h2 data-t="historyTitle">Emergency History</h2>
+        <div id="historyList">No emergency records.</div>
+
+        <button class="btn red" onclick="clearHistory()" data-t="clearHistory">
+            Clear History
+        </button>
+    </div>
+</section>
+
+<!-- INFORMATION -->
+
+<section id="info" class="page hidden">
+    <div class="card">
+        <h2 data-t="aboutTitle">About START SAFE WALK</h2>
+
+        <p data-t="aboutDesc">
+            START SAFE WALK is a women safety application concept that
+            provides quick access to emergency features, trusted contacts,
+            location services, offline records and device connection options.
+        </p>
+
+        <h3 data-t="featuresTitle">Application Features</h3>
+        <ul>
+            <li data-t="feature1">SOS emergency interface.</li>
+            <li data-t="feature2">Trusted emergency contact management.</li>
+            <li data-t="feature3">GPS location retrieval.</li>
+            <li data-t="feature4">Google Maps navigation.</li>
+            <li data-t="feature5">Bluetooth device connection option.</li>
+            <li data-t="feature6">Offline emergency history.</li>
+            <li data-t="feature7">Five-language selection.</li>
+        </ul>
+
+        <h3 data-t="importantTitle">Important Information</h3>
+        <p data-t="importantDesc">
+            This is a browser-based demonstration. It does not send
+            automatic SMS messages, contact emergency services, track users
+            in the background, or automatically share data with contacts.
+            Real deployment requires a secure backend, appropriate mobile
+            permissions, testing and integration with emergency services.
+        </p>
+    </div>
+</section>
+
+</main>
+
+<footer>
+    <p>START SAFE WALK | Women's Safety Project</p>
+</footer>
+
+<script>
+
+/* TRANSLATIONS */
+
+const translations = {
+en: {
+tagline:"Your Personal Women Safety Application",
+home:"Home", sos:"SOS", contacts:"Contacts", maps:"Maps",
+bluetooth:"Bluetooth", offline:"Offline Mode", history:"History",
+info:"Information",
+welcome:"Welcome to START SAFE WALK",
+welcomeDesc:"A personal safety application designed to help users access emergency tools, location services and trusted contacts.",
+internet:"Internet Status:", gps:"GPS Status:", quick:"Quick Actions",
+emergency:"Emergency SOS",
+sosDesc:"Press the button below to create an emergency record and display your current location.",
+call112:"Call Emergency Number 112",
+contactsTitle:"Trusted Emergency Contacts",
+addContact:"Add Contact", locationTitle:"My Current Location",
+getLocation:"Get My Location", openMaps:"Open Google Maps",
+bluetoothTitle:"Bluetooth & Device Connection",
+bluetoothDesc:"Would you like to connect a Bluetooth safety device or connect another mobile phone?",
+deviceChoice:"Select connection type:",
+bluetoothOption:"Bluetooth Device", phoneOption:"Another Mobile Phone",
+bluetoothDevice:"Connect Bluetooth Device",
+bluetoothDeviceDesc:"Connect a supported Bluetooth device such as a wearable safety button or other compatible device.",
+connectBluetooth:"Search Bluetooth Devices",
+phoneConnect:"Connect Another Mobile Phone",
+phoneDesc:"Use this option to learn about pairing your phone with another mobile device.",
+phoneInstructions:"Show Connection Instructions",
+bluetoothNote:"Note: Browser Bluetooth support depends on your browser, operating system and device. This demonstration does not automatically transmit SOS alerts to connected devices.",
+offlineTitle:"Offline Safety Mode",
+offlineDesc:"When internet access is unavailable, this application can store emergency records locally in this browser.",
+connection:"Connection:", offlineFeatures:"Offline features:",
+offline1:"Store emergency history locally.",
+offline2:"View previously saved contacts.",
+offline3:"Show the last retrieved location.",
+offline4:"Keep emergency records until they can be reviewed.",
+historyTitle:"Emergency History", clearHistory:"Clear History",
+aboutTitle:"About START SAFE WALK",
+aboutDesc:"START SAFE WALK is a women safety application concept that provides quick access to emergency features, trusted contacts, location services, offline records and device connection options.",
+featuresTitle:"Application Features",
+feature1:"SOS emergency interface.",
+feature2:"Trusted emergency contact management.",
+feature3:"GPS location retrieval.",
+feature4:"Google Maps navigation.",
+feature5:"Bluetooth device connection option.",
+feature6:"Offline emergency history.",
+feature7:"Five-language selection.",
+importantTitle:"Important Information",
+importantDesc:"This is a browser-based demonstration. It does not send automatic SMS messages, contact emergency services, track users in the background, or automatically share data with contacts. Real deployment requires a secure backend, appropriate mobile permissions, testing and integration with emergency services."
+},
+
+te: {
+tagline:"మీ వ్యక్తిగత మహిళల భద్రత అప్లికేషన్",
+home:"హోమ్", sos:"అత్యవసర SOS", contacts:"కాంటాక్ట్స్", maps:"మ్యాప్స్",
+bluetooth:"బ్లూటూత్", offline:"ఆఫ్‌లైన్ మోడ్", history:"చరిత్ర",
+info:"సమాచారం",
+welcome:"START SAFE WALK కు స్వాగతం",
+welcomeDesc:"అత్యవసర సేవలు, లొకేషన్ మరియు నమ్మకమైన పరిచయాలను ఉపయోగించడానికి రూపొందించిన భద్రతా అప్లికేషన్.",
+internet:"ఇంటర్నెట్ స్థితి:", gps:"GPS స్థితి:", quick:"త్వరిత చర్యలు",
+emergency:"అత్యవసర SOS",
+sosDesc:"అత్యవసర రికార్డు సృష్టించడానికి మరియు మీ స్థానాన్ని చూపించడానికి క్రింది బటన్ నొక్కండి.",
+call112:"112 అత్యవసర నంబర్‌కు కాల్ చేయండి",
+contactsTitle:"నమ్మకమైన అత్యవసర పరిచయాలు",
+addContact:"పరిచయాన్ని జోడించండి", locationTitle:"నా ప్రస్తుత స్థానం",
+getLocation:"నా స్థానాన్ని పొందండి", openMaps:"Google Maps తెరవండి",
+bluetoothTitle:"బ్లూటూత్ మరియు పరికర కనెక్షన్",
+bluetoothDesc:"మీరు బ్లూటూత్ భద్రతా పరికరాన్ని లేదా మరొక మొబైల్ ఫోన్‌ను కనెక్ట్ చేయాలనుకుంటున్నారా?",
+deviceChoice:"కనెక్షన్ రకాన్ని ఎంచుకోండి:",
+bluetoothOption:"బ్లూటూత్ పరికరం", phoneOption:"మరొక మొబైల్ ఫోన్",
+bluetoothDevice:"బ్లూటూత్ పరికరాన్ని కనెక్ట్ చేయండి",
+bluetoothDeviceDesc:"అనుకూలమైన భద్రతా బటన్ లేదా ఇతర బ్లూటూత్ పరికరాన్ని కనెక్ట్ చేయండి.",
+connectBluetooth:"బ్లూటూత్ పరికరాలను వెతకండి",
+phoneConnect:"మరొక మొబైల్ ఫోన్‌ను కనెక్ట్ చేయండి",
+phoneDesc:"మరొక మొబైల్ ఫోన్‌తో జత చేసే విధానాన్ని తెలుసుకోండి.",
+phoneInstructions:"కనెక్షన్ సూచనలు చూపించండి",
+bluetoothNote:"గమనిక: బ్లూటూత్ సదుపాయం బ్రౌజర్, ఆపరేటింగ్ సిస్టమ్ మరియు పరికరంపై ఆధారపడి ఉంటుంది. ఈ డెమో SOS సమాచారాన్ని ఆటోమేటిక్‌గా పంపదు.",
+offlineTitle:"ఆఫ్‌లైన్ భద్రతా మోడ్",
+offlineDesc:"ఇంటర్నెట్ లేనప్పుడు అత్యవసర రికార్డులను ఈ బ్రౌజర్‌లో నిల్వ చేయవచ్చు.",
+connection:"కనెక్షన్:", offlineFeatures:"ఆఫ్‌లైన్ సదుపాయాలు:",
+offline1:"అత్యవసర చరిత్రను నిల్వ చేయండి.",
+offline2:"సేవ్ చేసిన పరిచయాలను చూడండి.",
+offline3:"చివరిగా పొందిన స్థానాన్ని చూపించండి.",
+offline4:"అత్యవసర రికార్డులను నిల్వ చేయండి.",
+historyTitle:"అత్యవసర చరిత్ర", clearHistory:"చరిత్రను తొలగించండి",
+aboutTitle:"START SAFE WALK గురించి",
+aboutDesc:"START SAFE WALK మహిళల భద్రత కోసం అత్యవసర ఫీచర్లు, పరిచయాలు, లొకేషన్ మరియు పరికర కనెక్షన్ సదుపాయాలను అందించే అప్లికేషన్.",
+featuresTitle:"అప్లికేషన్ ఫీచర్లు",
+feature1:"SOS అత్యవసర సదుపాయం.",
+feature2:"అత్యవసర పరిచయాల నిర్వహణ.",
+feature3:"GPS స్థానం పొందడం.",
+feature4:"Google Maps నావిగేషన్.",
+feature5:"బ్లూటూత్ కనెక్షన్.",
+feature6:"ఆఫ్‌లైన్ అత్యవసర చరిత్ర.",
+feature7:"ఐదు భాషల ఎంపిక.",
+importantTitle:"ముఖ్యమైన సమాచారం",
+importantDesc:"ఇది బ్రౌజర్ ఆధారిత డెమో మాత్రమే. ఇది ఆటోమేటిక్ SMS పంపదు, అత్యవసర సేవలకు సమాచారం ఇవ్వదు లేదా బ్యాక్‌గ్రౌండ్‌లో ట్రాక్ చేయదు. నిజమైన అమలుకు సురక్షిత బ్యాకెండ్ మరియు మొబైల్ అనుమతులు అవసరం."
+},
+
+hi: {
+tagline:"आपका व्यक्तिगत महिला सुरक्षा एप्लिकेशन",
+home:"होम", sos:"आपातकालीन SOS", contacts:"संपर्क", maps:"मैप",
+bluetooth:"ब्लूटूथ", offline:"ऑफ़लाइन मोड", history:"इतिहास",
+info:"जानकारी",
+welcome:"START SAFE WALK में आपका स्वागत है",
+welcomeDesc:"आपातकालीन सुविधाओं, लोकेशन और विश्वसनीय संपर्कों तक पहुँचने के लिए बनाया गया सुरक्षा एप्लिकेशन।",
+internet:"इंटरनेट स्थिति:", gps:"GPS स्थिति:", quick:"त्वरित विकल्प",
+emergency:"आपातकालीन SOS",
+sosDesc:"आपातकालीन रिकॉर्ड बनाने और अपना स्थान देखने के लिए नीचे बटन दबाएँ।",
+call112:"आपातकालीन नंबर 112 पर कॉल करें",
+contactsTitle:"विश्वसनीय आपातकालीन संपर्क",
+addContact:"संपर्क जोड़ें", locationTitle:"मेरा वर्तमान स्थान",
+getLocation:"मेरा स्थान प्राप्त करें", openMaps:"Google Maps खोलें",
+bluetoothTitle:"ब्लूटूथ और डिवाइस कनेक्शन",
+bluetoothDesc:"क्या आप ब्लूटूथ सुरक्षा डिवाइस या दूसरा मोबाइल फोन कनेक्ट करना चाहते हैं?",
+deviceChoice:"कनेक्शन का प्रकार चुनें:",
+bluetoothOption:"ब्लूटूथ डिवाइस", phoneOption:"दूसरा मोबाइल फोन",
+bluetoothDevice:"ब्लूटूथ डिवाइस कनेक्ट करें",
+bluetoothDeviceDesc:"संगत सुरक्षा बटन या अन्य ब्लूटूथ डिवाइस कनेक्ट करें।",
+connectBluetooth:"ब्लूटूथ डिवाइस खोजें",
+phoneConnect:"दूसरा मोबाइल फोन कनेक्ट करें",
+phoneDesc:"दूसरे मोबाइल फोन के साथ पेयर करने की जानकारी प्राप्त करें।",
+phoneInstructions:"कनेक्शन निर्देश दिखाएँ",
+bluetoothNote:"नोट: ब्लूटूथ सुविधा ब्राउज़र, ऑपरेटिंग सिस्टम और डिवाइस पर निर्भर करती है। यह डेमो SOS अलर्ट अपने आप नहीं भेजता।",
+offlineTitle:"ऑफ़लाइन सुरक्षा मोड",
+offlineDesc:"इंटरनेट उपलब्ध न होने पर आपातकालीन रिकॉर्ड इस ब्राउज़र में सुरक्षित किए जा सकते हैं।",
+connection:"कनेक्शन:", offlineFeatures:"ऑफ़लाइन सुविधाएँ:",
+offline1:"आपातकालीन इतिहास सुरक्षित रखें।",
+offline2:"सहेजे गए संपर्क देखें।",
+offline3:"अंतिम प्राप्त स्थान दिखाएँ।",
+offline4:"आपातकालीन रिकॉर्ड सुरक्षित रखें।",
+historyTitle:"आपातकालीन इतिहास", clearHistory:"इतिहास मिटाएँ",
+aboutTitle:"START SAFE WALK के बारे में",
+aboutDesc:"START SAFE WALK एक महिला सुरक्षा एप्लिकेशन की अवधारणा है जो आपातकालीन सुविधाएँ, संपर्क, लोकेशन और डिवाइस कनेक्शन प्रदान करती है।",
+featuresTitle:"एप्लिकेशन की सुविधाएँ",
+feature1:"SOS आपातकालीन सुविधा।",
+feature2:"आपातकालीन संपर्क प्रबंधन।",
+feature3:"GPS लोकेशन प्राप्त करना।",
+feature4:"Google Maps नेविगेशन।",
+feature5:"ब्लूटूथ कनेक्शन विकल्प।",
+feature6:"ऑफ़लाइन आपातकालीन इतिहास।",
+feature7:"पाँच भाषाओं का चयन।",
+importantTitle:"महत्वपूर्ण जानकारी",
+importantDesc:"यह केवल ब्राउज़र आधारित डेमो है। यह स्वचालित SMS नहीं भेजता, आपातकालीन सेवाओं से संपर्क नहीं करता और बैकग्राउंड में ट्रैकिंग नहीं करता। वास्तविक उपयोग के लिए सुरक्षित बैकएंड और मोबाइल अनुमतियाँ आवश्यक हैं।"
+},
+
+ta: {
+tagline:"உங்கள் தனிப்பட்ட பெண்கள் பாதுகாப்பு செயலி",
+home:"முகப்பு", sos:"அவசர SOS", contacts:"தொடர்புகள்", maps:"வரைபடம்",
+bluetooth:"புளூடூத்", offline:"ஆஃப்லைன் முறை", history:"வரலாறு",
+info:"தகவல்",
+welcome:"START SAFE WALK-க்கு வரவேற்கிறோம்",
+welcomeDesc:"அவசர அம்சங்கள், இருப்பிடம் மற்றும் நம்பகமான தொடர்புகளை அணுக உதவும் பாதுகாப்புச் செயலி.",
+internet:"இணைய நிலை:", gps:"GPS நிலை:", quick:"விரைவு செயல்கள்",
+emergency:"அவசர SOS",
+sosDesc:"அவசர பதிவை உருவாக்கவும் உங்கள் இருப்பிடத்தைப் பார்க்கவும் கீழே உள்ள பொத்தானை அழுத்தவும்.",
+call112:"அவசர எண் 112-ஐ அழைக்கவும்",
+contactsTitle:"நம்பகமான அவசர தொடர்புகள்",
+addContact:"தொடர்பைச் சேர்க்கவும்", locationTitle:"எனது தற்போதைய இருப்பிடம்",
+getLocation:"எனது இருப்பிடத்தைப் பெறுக", openMaps:"Google Maps திறக்கவும்",
+bluetoothTitle:"புளூடூத் மற்றும் சாதன இணைப்பு",
+bluetoothDesc:"புளூடூத் பாதுகாப்புச் சாதனத்தை அல்லது மற்றொரு மொபைல் போனை இணைக்க விரும்புகிறீர்களா?",
+deviceChoice:"இணைப்பு வகையைத் தேர்ந்தெடுக்கவும்:",
+bluetoothOption:"புளூடூத் சாதனம்", phoneOption:"மற்றொரு மொபைல் போன்",
+bluetoothDevice:"புளூடூத் சாதனத்தை இணைக்கவும்",
+bluetoothDeviceDesc:"ஆதரிக்கப்படும் பாதுகாப்புப் பொத்தான் அல்லது பிற புளூடூத் சாதனத்தை இணைக்கவும்.",
+connectBluetooth:"புளூடூத் சாதனங்களைத் தேடவும்",
+phoneConnect:"மற்றொரு மொபைல் போனை இணைக்கவும்",
+phoneDesc:"மற்றொரு மொபைல் போனுடன் இணைப்பது பற்றிய தகவலைப் பெறவும்.",
+phoneInstructions:"இணைப்பு வழிமுறைகளைக் காண்பிக்கவும்",
+bluetoothNote:"குறிப்பு: புளூடூத் வசதி உலாவி, இயக்க முறைமை மற்றும் சாதனத்தைப் பொறுத்தது. இந்த மாதிரி தானாக SOS எச்சரிக்கைகளை அனுப்பாது.",
+offlineTitle:"ஆஃப்லைன் பாதுகாப்பு முறை",
+offlineDesc:"இணையம் இல்லாதபோது அவசர பதிவுகளை இந்த உலாவியில் சேமிக்கலாம்.",
+connection:"இணைப்பு:", offlineFeatures:"ஆஃப்லைன் அம்சங்கள்:",
+offline1:"அவசர வரலாற்றைச் சேமிக்கவும்.",
+offline2:"சேமித்த தொடர்புகளைக் காணவும்.",
+offline3:"கடைசியாகப் பெற்ற இருப்பிடத்தைக் காணவும்.",
+offline4:"அவசர பதிவுகளைச் சேமிக்கவும்.",
+historyTitle:"அவசர வரலாறு", clearHistory:"வரலாற்றை அழிக்கவும்",
+aboutTitle:"START SAFE WALK பற்றி",
+aboutDesc:"START SAFE WALK என்பது அவசர அம்சங்கள், தொடர்புகள், இருப்பிடம் மற்றும் சாதன இணைப்பு வசதிகளை வழங்கும் பெண்கள் பாதுகாப்புச் செயலி கருத்தாகும்.",
+featuresTitle:"செயலியின் அம்சங்கள்",
+feature1:"SOS அவசர வசதி.",
+feature2:"அவசர தொடர்பு மேலாண்மை.",
+feature3:"GPS இருப்பிடத்தைப் பெறுதல்.",
+feature4:"Google Maps வழிசெலுத்தல்.",
+feature5:"புளூடூத் இணைப்பு விருப்பம்.",
+feature6:"ஆஃப்லைன் அவசர வரலாறு.",
+feature7:"ஐந்து மொழித் தேர்வு.",
+importantTitle:"முக்கிய தகவல்",
+importantDesc:"இது உலாவி அடிப்படையிலான மாதிரி மட்டுமே. இது தானாக SMS அனுப்பாது, அவசர சேவைகளைத் தொடர்புகொள்ளாது அல்லது பின்னணியில் கண்காணிக்காது. உண்மையான பயன்பாட்டிற்கு பாதுகாப்பான சேவையகம் மற்றும் மொபைல் அனுமதிகள் தேவை."
+},
+
+ml: {
+tagline:"നിങ്ങളുടെ വ്യക്തിഗത വനിതാ സുരക്ഷാ ആപ്ലിക്കേഷൻ",
+home:"ഹോം", sos:"അടിയന്തര SOS", contacts:"കോൺടാക്റ്റുകൾ", maps:"മാപ്പുകൾ",
+bluetooth:"ബ്ലൂടൂത്ത്", offline:"ഓഫ്‌ലൈൻ മോഡ്", history:"ചരിത്രം",
+info:"വിവരങ്ങൾ",
+welcome:"START SAFE WALK-ലേക്ക് സ്വാഗതം",
+welcomeDesc:"അടിയന്തര സൗകര്യങ്ങൾ, ലൊക്കേഷൻ, വിശ്വസനീയ കോൺടാക്റ്റുകൾ എന്നിവ ഉപയോഗിക്കാൻ സഹായിക്കുന്ന സുരക്ഷാ ആപ്ലിക്കേഷൻ.",
+internet:"ഇന്റർനെറ്റ് നില:", gps:"GPS നില:", quick:"വേഗത്തിലുള്ള പ്രവർത്തനങ്ങൾ",
+emergency:"അടിയന്തര SOS",
+sosDesc:"അടിയന്തര രേഖ സൃഷ്ടിക്കാനും നിങ്ങളുടെ ലൊക്കേഷൻ കാണാനും താഴെയുള്ള ബട്ടൺ അമർത്തുക.",
+call112:"അടിയന്തര നമ്പർ 112-ലേക്ക് വിളിക്കുക",
+contactsTitle:"വിശ്വസനീയമായ അടിയന്തര കോൺടാക്റ്റുകൾ",
+addContact:"കോൺടാക്റ്റ് ചേർക്കുക", locationTitle:"എന്റെ നിലവിലെ സ്ഥാനം",
+getLocation:"എന്റെ സ്ഥാനം കണ്ടെത്തുക", openMaps:"Google Maps തുറക്കുക",
+bluetoothTitle:"ബ്ലൂടൂത്ത്, ഉപകരണ കണക്ഷൻ",
+bluetoothDesc:"ഒരു ബ്ലൂടൂത്ത് സുരക്ഷാ ഉപകരണമോ മറ്റൊരു മൊബൈൽ ഫോണോ ബന്ധിപ്പിക്കണോ?",
+deviceChoice:"കണക്ഷൻ തരം തിരഞ്ഞെടുക്കുക:",
+bluetoothOption:"ബ്ലൂടൂത്ത് ഉപകരണം", phoneOption:"മറ്റൊരു മൊബൈൽ ഫോൺ",
+bluetoothDevice:"ബ്ലൂടൂത്ത് ഉപകരണം ബന്ധിപ്പിക്കുക",
+bluetoothDeviceDesc:"പിന്തുണയ്ക്കുന്ന സുരക്ഷാ ബട്ടൺ അല്ലെങ്കിൽ മറ്റ് ബ്ലൂടൂത്ത് ഉപകരണം ബന്ധിപ്പിക്കുക.",
+connectBluetooth:"ബ്ലൂടൂത്ത് ഉപകരണങ്ങൾ തിരയുക",
+phoneConnect:"മറ്റൊരു മൊബൈൽ ഫോൺ ബന്ധിപ്പിക്കുക",
+phoneDesc:"മറ്റൊരു മൊബൈൽ ഫോണുമായി ജോടിയാക്കുന്നതിനെക്കുറിച്ച് അറിയുക.",
+phoneInstructions:"കണക്ഷൻ നിർദ്ദേശങ്ങൾ കാണിക്കുക",
+bluetoothNote:"കുറിപ്പ്: ബ്ലൂടൂത്ത് പിന്തുണ ബ്രൗസർ, ഓപ്പറേറ്റിംഗ് സിസ്റ്റം, ഉപകരണം എന്നിവയെ ആശ്രയിച്ചിരിക്കുന്നു. ഈ ഡെമോ SOS സന്ദേശങ്ങൾ സ്വയം അയയ്ക്കില്ല.",
+offlineTitle:"ഓഫ്‌ലൈൻ സുരക്ഷാ മോഡ്",
+offlineDesc:"ഇന്റർനെറ്റ് ലഭ്യമല്ലാത്തപ്പോൾ അടിയന്തര രേഖകൾ ഈ ബ്രൗസറിൽ സൂക്ഷിക്കാം.",
+connection:"കണക്ഷൻ:", offlineFeatures:"ഓഫ്‌ലൈൻ സൗകര്യങ്ങൾ:",
+offline1:"അടിയന്തര ചരിത്രം സൂക്ഷിക്കുക.",
+offline2:"സേവ് ചെയ്ത കോൺടാക്റ്റുകൾ കാണുക.",
+offline3:"അവസാനം ലഭിച്ച സ്ഥാനം കാണിക്കുക.",
+offline4:"അടിയന്തര രേഖകൾ സൂക്ഷിക്കുക.",
+historyTitle:"അടിയന്തര ചരിത്രം", clearHistory:"ചരിത്രം മായ്ക്കുക",
+aboutTitle:"START SAFE WALK-നെക്കുറിച്ച്",
+aboutDesc:"അടിയന്തര സൗകര്യങ്ങൾ, കോൺടാക്റ്റുകൾ, ലൊക്കേഷൻ, ഉപകരണ കണക്ഷൻ എന്നിവ നൽകുന്ന വനിതാ സുരക്ഷാ ആപ്ലിക്കേഷൻ ആശയമാണ് START SAFE WALK.",
+featuresTitle:"ആപ്ലിക്കേഷൻ സവിശേഷതകൾ",
+feature1:"SOS അടിയന്തര സൗകര്യം.",
+feature2:"അടിയന്തര കോൺടാക്റ്റ് മാനേജ്മെന്റ്.",
+feature3:"GPS സ്ഥാനം കണ്ടെത്തൽ.",
+feature4:"Google Maps നാവിഗേഷൻ.",
+feature5:"ബ്ലൂടൂത്ത് കണക്ഷൻ ഓപ്ഷൻ.",
+feature6:"ഓഫ്‌ലൈൻ അടിയന്തര ചരിത്രം.",
+feature7:"അഞ്ച് ഭാഷകളുടെ തിരഞ്ഞെടുപ്പ്.",
+importantTitle:"പ്രധാന വിവരം",
+importantDesc:"ഇത് ബ്രൗസർ അടിസ്ഥാനമാക്കിയുള്ള ഡെമോ മാത്രമാണ്. ഇത് സ്വയമേവ SMS അയയ്ക്കുകയോ അടിയന്തര സേവനങ്ങളെ ബന്ധപ്പെടുകയോ പശ്ചാത്തലത്തിൽ ട്രാക്ക് ചെയ്യുകയോ ചെയ്യില്ല. യഥാർത്ഥ ഉപയോഗത്തിന് സുരക്ഷിത ബാക്ക്‌എൻഡും മൊബൈൽ അനുമതികളും ആവശ്യമാണ്."
+}
+};
+
+/* LANGUAGE */
+
+let currentLanguage = "en";
+
+function startApplication() {
+    currentLanguage = document.getElementById("languageSelect").value;
+    applyLanguage();
+    document.getElementById("languageScreen").classList.add("hidden");
+    showSection("home");
+}
+
+function applyLanguage() {
+    const words = translations[currentLanguage];
+
+    document.querySelectorAll("[data-t]").forEach(element => {
+        const key = element.getAttribute("data-t");
+        if (words[key]) element.textContent = words[key];
+    });
+
+    document.getElementById("tagline").textContent = words.tagline;
+    document.getElementById("chooseText").textContent =
+        currentLanguage === "te" ? "దయచేసి మీ భాషను ఎంచుకోండి" :
+        currentLanguage === "hi" ? "कृपया अपनी भाषा चुनें" :
+        currentLanguage === "ta" ? "உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்" :
+        currentLanguage === "ml" ? "ദയവായി നിങ്ങളുടെ ഭാഷ തിരഞ്ഞെടുക്കുക" :
+        "Please select your preferred language";
+
+    document.getElementById("continueText").textContent =
+        currentLanguage === "te" ? "కొనసాగించండి" :
+        currentLanguage === "hi" ? "जारी रखें" :
+        currentLanguage === "ta" ? "தொடரவும்" :
+        currentLanguage === "ml" ? "തുടരുക" : "Continue";
+
+    document.documentElement.lang = currentLanguage;
+}
+
+/* NAVIGATION */
+
+function showSection(id) {
+    document.querySelectorAll(".page").forEach(page => {
+        page.classList.add("hidden");
+    });
+
+    document.getElementById(id).classList.remove("hidden");
+}
+
+/* LOCAL STORAGE */
+
+function getSaved(key, fallback) {
+    try {
+        return JSON.parse(localStorage.getItem(key)) || fallback;
+    } catch (error) {
+        return fallback;
+    }
+}
+
+/* CONTACTS */
+
+function addContact() {
+    const name = document.getElementById("contactName").value.trim();
+    const phone = document.getElementById("contactPhone").value.trim();
+
+    if (!name || !phone) {
+        alert("Please enter both name and phone number.");
+        return;
+    }
+
+    const contacts = getSaved("ssw_contacts", []);
+    contacts.push({name, phone});
+
+    localStorage.setItem("ssw_contacts", JSON.stringify(contacts));
+
+    document.getElementById("contactName").value = "";
+    document.getElementById("contactPhone").value = "";
+
+    displayContacts();
+}
+
+function displayContacts() {
+    const contacts = getSaved("ssw_contacts", []);
+    const list = document.getElementById("contactList");
+
+    list.innerHTML = "";
+
+    if (!contacts.length) {
+        list.textContent = "No contacts added yet.";
+        return;
+    }
+
+    contacts.forEach((contact, index) => {
+        const div = document.createElement("div");
+        div.className = "status";
+
+        const details = document.createElement("span");
+        details.textContent = contact.name + " - " + contact.phone + " ";
+
+        const remove = document.createElement("button");
+        remove.className = "btn red";
+        remove.textContent = "Remove";
+        remove.onclick = () => {
+            const updated = getSaved("ssw_contacts", []);
+            updated.splice(index, 1);
+            localStorage.setItem("ssw_contacts", JSON.stringify(updated));
+            displayContacts();
+        };
+
+        div.append(details, remove);
+        list.appendChild(div);
+    });
+}
+
+/* SOS */
+
+async function sendSOS() {
+    const sosMessage = document.getElementById("sosMessage");
+    sosMessage.textContent = "Getting your location...";
+
+    const location = await getFreshLocation();
+
+    const record = {
+        date: new Date().toLocaleString(),
+        message: "SOS emergency button pressed",
+        location: location || "Location not available"
+    };
+
+    const history = getSaved("ssw_history", []);
+    history.unshift(record);
+    localStorage.setItem("ssw_history", JSON.stringify(history));
+    displayHistory();
+
+    const text = buildSOSText(location);
+    showSOSActions(text);
+
+    sosMessage.textContent = location
+        ? "Location found. Press a button below to send your SOS message. If you are in immediate danger, call 112."
+        : "Could not get your location; the message will be sent without it. Press a button below to send it. If you are in immediate danger, call 112.";
+}
+
+/* Current location as "lat,lon"; falls back to the last saved one. */
+function getFreshLocation() {
+    const saved = localStorage.getItem("ssw_last_location");
+
+    if (!navigator.geolocation) return Promise.resolve(saved);
+
+    return new Promise(resolve => {
+        navigator.geolocation.getCurrentPosition(
+            position => {
+                const loc = position.coords.latitude.toFixed(6) + "," +
+                            position.coords.longitude.toFixed(6);
+                localStorage.setItem("ssw_last_location", loc);
+                resolve(loc);
+            },
+            () => resolve(saved),
+            {enableHighAccuracy: true, timeout: 10000, maximumAge: 60000}
+        );
+    });
+}
+
+function buildSOSText(location) {
+    let text = "EMERGENCY! I need help. This is an SOS from START SAFE WALK.";
+    if (location) {
+        text += "\nMy location: https://maps.google.com/?q=" + location.replace(/\s/g, "");
+    } else {
+        text += "\nMy location could not be found.";
+    }
+    text += "\nTime: " + new Date().toLocaleString();
+    return text;
+}
+
+/* WhatsApp needs the number in international form, digits only.
+   10-digit numbers are treated as Indian (+91). */
+function toWhatsAppNumber(phone) {
+    let digits = phone.replace(/\D/g, "");
+    if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+    if (digits.length === 10) digits = "91" + digits;
+    return digits;
+}
+
+function smsLink(phones, text) {
+    const body = encodeURIComponent(text);
+    const isApple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) &&
+                    "ontouchend" in document;
+    if (isApple) {
+        return phones.length > 1
+            ? "sms:/open?addresses=" + phones.join(",") + "&body=" + body
+            : "sms:" + phones[0] + "&body=" + body;
+    }
+    return "sms:" + phones.join(",") + "?body=" + body;
+}
+
+function showSOSActions(text) {
+    const contacts = getSaved("ssw_contacts", []);
+    const box = document.getElementById("sosButtons");
+
+    document.getElementById("sosPreview").textContent = text;
+    document.getElementById("sosActions").classList.remove("hidden");
+    box.innerHTML = "";
+
+    const addLink = (label, cls, href) => {
+        const a = document.createElement("a");
+        a.className = "btn " + cls;
+        a.style.display = "inline-block";
+        a.style.textDecoration = "none";
+        a.textContent = label;
+        a.href = href;
+        if (href.startsWith("https:")) a.target = "_blank";
+        box.appendChild(a);
+    };
+
+    if (!contacts.length) {
+        const p = document.createElement("p");
+        p.textContent = "You have no trusted contacts yet. Add them in Contacts so the SOS can go straight to them.";
+        box.appendChild(p);
+    } else {
+        const phones = contacts.map(c => c.phone.replace(/[^\d+]/g, ""));
+        addLink("Send SMS to all contacts", "red", smsLink(phones, text));
+
+        contacts.forEach(contact => {
+            addLink(
+                "WhatsApp " + contact.name,
+                "green",
+                "https://wa.me/" + toWhatsAppNumber(contact.phone) +
+                    "?text=" + encodeURIComponent(text)
+            );
+        });
+    }
+
+    if (navigator.share) {
+        const b = document.createElement("button");
+        b.className = "btn";
+        b.textContent = "Share with another app";
+        b.onclick = () => navigator.share({ text }).catch(() => {});
+        box.appendChild(b);
+    }
+}
+
+function callEmergency() {
+    window.location.href = "tel:112";
+}
+
+/* LOCATION */
+
+function getLocation() {
+    const output = document.getElementById("locationResult");
+    const status = document.getElementById("gpsStatus");
+
+    if (!navigator.geolocation) {
+        output.textContent = "Geolocation is not supported by this browser.";
+        status.textContent = "Not supported";
+        return;
+    }
+
+    output.textContent = "Getting your location...";
+
+    navigator.geolocation.getCurrentPosition(
+        position => {
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+
+            const location = lat + ", " + lon;
+
+            output.textContent = "Latitude: " + lat + " | Longitude: " + lon;
+            status.textContent = "Location available";
+
+            localStorage.setItem("ssw_last_location", location);
+        },
+        error => {
+            output.textContent = "Unable to retrieve location. Please allow location permission.";
+            status.textContent = "Unavailable";
+        },
+        {enableHighAccuracy: true, timeout: 15000}
+    );
+}
+
+function openMaps() {
+    const location = localStorage.getItem("ssw_last_location");
+
+    if (location) {
+        window.open(
+            "https://www.google.com/maps?q=" + encodeURIComponent(location),
+            "_blank"
+        );
+    } else {
+        window.open("https://www.google.com/maps", "_blank");
+    }
+}
+
+/* BLUETOOTH */
+
+function changeConnectionType() {
+    const type = document.getElementById("connectionType").value;
+
+    document.getElementById("bluetoothDetails").classList.toggle(
+        "hidden", type !== "bluetooth"
+    );
+
+    document.getElementById("phoneDetails").classList.toggle(
+        "hidden", type !== "phone"
+    );
+}
+
+/* Services the page may use after connecting. Web Bluetooth only lets a
+   page read services it asked for when the device was chosen. */
+const BT_SERVICES = {
+    battery_service: "Battery",
+    device_information: "Device Information",
+    immediate_alert: "Immediate Alert",
+    link_loss: "Link Loss",
+    tx_power: "Tx Power",
+    heart_rate: "Heart Rate"
+};
+
+const BT_SERVICE_NAMES = {
+    "0000180f": "Battery",
+    "0000180a": "Device Information",
+    "00001802": "Immediate Alert",
+    "00001803": "Link Loss",
+    "00001804": "Tx Power",
+    "0000180d": "Heart Rate"
+};
+
+/* id -> { device, battery, services, hasAlert } */
+const btDevices = new Map();
+
+function setBluetoothStatus(text) {
+    document.getElementById("bluetoothStatus").textContent = text;
+}
+
+function bluetoothSupportProblem() {
+    if (!window.isSecureContext) {
+        return "Bluetooth needs a secure page. Open this app from https:// or http://localhost, not as a plain file.";
+    }
+    if (!navigator.bluetooth) {
+        return "Web Bluetooth is not available in this browser. Use Google Chrome or Microsoft Edge on Windows, Android, macOS or ChromeOS. (Firefox and iPhone Safari do not support it.)";
+    }
+    return null;
+}
+
+async function connectBluetooth() {
+    const problem = bluetoothSupportProblem();
+    if (problem) {
+        setBluetoothStatus(problem);
+        return;
+    }
+
+    try {
+        if (navigator.bluetooth.getAvailability &&
+            !(await navigator.bluetooth.getAvailability())) {
+            setBluetoothStatus("Bluetooth is turned off or no Bluetooth adapter was found. Turn Bluetooth on and try again.");
+            return;
+        }
+    } catch (e) { /* availability check is optional */ }
+
+    let device;
+    try {
+        setBluetoothStatus("Searching... choose a device from the list your browser shows.");
+        device = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: Object.keys(BT_SERVICES)
+        });
+    } catch (error) {
+        if (error.name === "NotFoundError") {
+            setBluetoothStatus("No device was selected. Make sure the device is on, nearby and in pairing mode, then search again.");
+        } else {
+            setBluetoothStatus("Could not search for devices: " + error.message);
+        }
+        return;
+    }
+
+    await connectDevice(device);
+}
+
+async function connectDevice(device) {
+    const name = device.name || "Unnamed Bluetooth device";
+
+    if (!btDevices.has(device.id)) {
+        btDevices.set(device.id, { device, battery: null, services: [], hasAlert: false });
+        device.addEventListener("gattserverdisconnected", () => {
+            setBluetoothStatus(name + " disconnected.");
+            renderDeviceList();
+        });
+    }
+
+    const entry = btDevices.get(device.id);
+    renderDeviceList();
+
+    if (!device.gatt) {
+        setBluetoothStatus(name + " was selected, but it does not allow connections from the browser.");
+        return;
+    }
+
+    try {
+        setBluetoothStatus("Connecting to " + name + "...");
+        const server = await withTimeout(device.gatt.connect(), 15000);
+        setBluetoothStatus("Connected to " + name + ".");
+        await readDeviceDetails(server, entry);
+    } catch (error) {
+        setBluetoothStatus(
+            "Could not connect to " + name + ": " + error.message +
+            ". Keep the device close and awake, then press Reconnect."
+        );
+    }
+
+    renderDeviceList();
+}
+
+async function readDeviceDetails(server, entry) {
+    entry.services = [];
+    entry.hasAlert = false;
+    entry.battery = null;
+
+    try {
+        const services = await server.getPrimaryServices();
+        entry.services = services.map(s =>
+            BT_SERVICE_NAMES[s.uuid.slice(0, 8)] || s.uuid
+        );
+        entry.hasAlert = services.some(s => s.uuid.startsWith("00001802"));
+    } catch (e) {
+        /* the device offers none of the services this page asked for */
+    }
+
+    try {
+        const service = await server.getPrimaryService("battery_service");
+        const level = await service.getCharacteristic("battery_level");
+        const value = await level.readValue();
+        entry.battery = value.getUint8(0);
+    } catch (e) {
+        /* no battery information */
+    }
+}
+
+function withTimeout(promise, ms) {
+    return Promise.race([
+        promise,
+        new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("connection timed out")), ms))
+    ]);
+}
+
+function disconnectDevice(id) {
+    const entry = btDevices.get(id);
+    if (entry && entry.device.gatt && entry.device.gatt.connected) {
+        entry.device.gatt.disconnect();
+    }
+    renderDeviceList();
+}
+
+function forgetDevice(id) {
+    const entry = btDevices.get(id);
+    if (!entry) return;
+    disconnectDevice(id);
+    if (entry.device.forget) {
+        entry.device.forget().catch(() => {});
+    }
+    btDevices.delete(id);
+    setBluetoothStatus((entry.device.name || "Device") + " removed.");
+    renderDeviceList();
+}
+
+/* Make a safety tag / keyfinder beep, if it supports Immediate Alert. */
+async function alertDevice(id) {
+    const entry = btDevices.get(id);
+    if (!entry || !entry.device.gatt.connected) return;
+    try {
+        const service = await entry.device.gatt.getPrimaryService("immediate_alert");
+        const level = await service.getCharacteristic("alert_level");
+        await level.writeValueWithoutResponse(new Uint8Array([2]));
+        setBluetoothStatus("Alert sent to " + (entry.device.name || "device") + ".");
+    } catch (error) {
+        setBluetoothStatus("Could not send alert: " + error.message);
+    }
+}
+
+function renderDeviceList() {
+    const list = document.getElementById("deviceList");
+    list.innerHTML = "";
+
+    btDevices.forEach((entry, id) => {
+        const device = entry.device;
+        const connected = !!(device.gatt && device.gatt.connected);
+
+        const div = document.createElement("div");
+        div.className = "status";
+
+        const title = document.createElement("p");
+        title.innerHTML = "<strong></strong> - ";
+        title.firstChild.textContent = device.name || "Unnamed Bluetooth device";
+        title.append(connected ? "Connected" : "Not connected");
+        div.appendChild(title);
+
+        if (connected && entry.battery !== null) {
+            const battery = document.createElement("p");
+            battery.textContent = "Battery: " + entry.battery + "%";
+            div.appendChild(battery);
+        }
+
+        if (connected && entry.services.length) {
+            const services = document.createElement("p");
+            services.textContent = "Services: " + entry.services.join(", ");
+            div.appendChild(services);
+        }
+
+        const button = (label, cls, handler) => {
+            const b = document.createElement("button");
+            b.className = "btn " + cls;
+            b.textContent = label;
+            b.onclick = handler;
+            div.appendChild(b);
+        };
+
+        if (connected) {
+            if (entry.hasAlert) button("Test Alert", "orange", () => alertDevice(id));
+            button("Disconnect", "red", () => disconnectDevice(id));
+        } else {
+            button("Reconnect", "green", () => connectDevice(device));
+            button("Remove", "red", () => forgetDevice(id));
+        }
+
+        list.appendChild(div);
+    });
+}
+
+/* Show devices this site was allowed to use before (Chrome/Edge only). */
+async function loadKnownDevices() {
+    if (bluetoothSupportProblem() || !navigator.bluetooth.getDevices) return;
+    try {
+        const devices = await navigator.bluetooth.getDevices();
+        devices.forEach(device => {
+            if (!btDevices.has(device.id)) {
+                btDevices.set(device.id, { device, battery: null, services: [], hasAlert: false });
+                device.addEventListener("gattserverdisconnected", renderDeviceList);
+            }
+        });
+        renderDeviceList();
+    } catch (e) { /* not supported */ }
+}
+
+function showPhoneInstructions() {
+    alert(
+        "To connect another mobile phone:\n\n" +
+        "1. Turn on Bluetooth on both phones.\n" +
+        "2. Open Bluetooth settings.\n" +
+        "3. Make both phones discoverable if required.\n" +
+        "4. Select the other phone.\n" +
+        "5. Confirm the pairing code on both devices.\n\n" +
+        "This browser demo does not create a phone-to-phone safety connection."
+    );
+}
+
+/* HISTORY */
+
+function displayHistory() {
+    const records = getSaved("ssw_history", []);
+    const list = document.getElementById("historyList");
+
+    list.innerHTML = "";
+
+    if (!records.length) {
+        list.textContent = "No emergency records.";
+        return;
+    }
+
+    records.forEach(record => {
+        const div = document.createElement("div");
+        div.className = "status";
+
+        const date = document.createElement("p");
+        date.textContent = record.date;
+
+        const message = document.createElement("p");
+        message.textContent = record.message;
+
+        const location = document.createElement("p");
+        location.textContent = record.location;
+
+        div.append(date, message, location);
+        list.appendChild(div);
+    });
+}
+
+function clearHistory() {
+    if (confirm("Are you sure you want to clear emergency history?")) {
+        localStorage.removeItem("ssw_history");
+        displayHistory();
+    }
+}
+
+/* NETWORK */
+
+function updateNetworkStatus() {
+    const online = navigator.onLine;
+
+    document.getElementById("networkStatus").textContent =
+        online ? "Online" : "Offline";
+
+    document.getElementById("offlineStatus").textContent =
+        online ? "Internet available" : "No internet connection";
+}
+
+window.addEventListener("online", updateNetworkStatus);
+window.addEventListener("offline", updateNetworkStatus);
+
+/* INITIALIZATION */
+
+displayContacts();
+displayHistory();
+updateNetworkStatus();
+loadKnownDevices();
+
+</script>
+
+</body>
+</html>
