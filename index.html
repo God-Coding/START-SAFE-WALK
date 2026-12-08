@@ -275,6 +275,11 @@ footer {
             Your emergency status will appear here.
         </p>
 
+        <div id="liveBox" class="status hidden">
+            <p id="liveStatus"></p>
+            <button class="btn green" onclick="imSafe()">I'm safe - stop the alert</button>
+        </div>
+
         <div id="sosActions" class="hidden">
             <p id="sosPreview" class="status"></p>
             <div id="sosButtons"></div>
@@ -295,15 +300,11 @@ footer {
         <label for="myName">Your name (shown in SOS alerts):</label>
         <input id="myName" placeholder="Your Name" oninput="saveMyName()">
 
-        <label for="appPin">App access code (needed for automatic WhatsApp alerts):</label>
-        <input id="appPin" type="password" autocomplete="off"
-               placeholder="App access code" oninput="saveAppPin()">
-
         <p>
-            When you press SOS, every contact gets an automatic WhatsApp
-            message, and contacts linked on Telegram also get a Telegram
-            alert. To link a contact on Telegram, send them their invite
-            and ask them to press <strong>Start</strong>.
+            When you press SOS, every contact linked on Telegram gets an
+            alert and your live location automatically. To link a contact,
+            press <strong>Set up Telegram alerts</strong>, send them the
+            invite, and ask them to press <strong>Start</strong> in Telegram.
         </p>
 
         <input id="contactName" placeholder="Contact Name">
@@ -760,7 +761,7 @@ function showSection(id) {
 
     document.getElementById(id).classList.remove("hidden");
 
-    if (id === "contacts") checkPendingInvites();
+    if (id === "contacts") startInvitePolling();
 }
 
 /* LOCAL STORAGE */
@@ -842,33 +843,61 @@ function saveMyName() {
         document.getElementById("myName").value.trim().slice(0, 40));
 }
 
-function getAppPin() {
-    return localStorage.getItem("ssw_app_pin") || "";
-}
-
-function saveAppPin() {
-    localStorage.setItem("ssw_app_pin",
-        document.getElementById("appPin").value.trim());
-}
-
 /* TELEGRAM */
 
-/* Bot username from the server; false when Telegram is not set up there. */
+/* Bot username from the server; false when Telegram is not reachable. */
 let telegramBot = null;
-/* Whether automatic WhatsApp alerts are set up on the server. */
-let whatsappEnabled = false;
 
 async function loadTelegramConfig() {
-    if (telegramBot !== null) return telegramBot;
+    if (telegramBot) return telegramBot;
     try {
         const response = await fetch("/api/config");
         const data = await response.json();
         telegramBot = response.ok && data.botUsername ? data.botUsername : false;
-        whatsappEnabled = Boolean(response.ok && data.whatsapp);
     } catch (error) {
-        telegramBot = false;
+        telegramBot = false;   // offline: tried again next time
     }
     return telegramBot;
+}
+
+/* POST to /api/sos. Throws { offline: true } when there is no connection. */
+async function callSOSApi(payload) {
+    let response;
+    try {
+        response = await fetch("/api/sos", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({ name: getMyName() }, payload))
+        });
+    } catch (error) {
+        throw { offline: true, message: "no internet connection" };
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw { offline: false, message: data.error || "server error " + response.status };
+    return data;
+}
+
+function linkedRecipients() {
+    return getSaved("ssw_contacts", [])
+        .filter(c => c.tg && c.tg.chatId)
+        .map(c => ({ chatId: c.tg.chatId, sig: c.tg.sig }));
+}
+
+async function sendTestAlert(index) {
+    const contact = getSaved("ssw_contacts", [])[index];
+    if (!contact || !contact.tg || !contact.tg.chatId) return;
+    try {
+        const data = await callSOSApi({
+            action: "test",
+            recipients: [{ chatId: contact.tg.chatId, sig: contact.tg.sig }]
+        });
+        alert(data.sent
+            ? "Test alert sent to " + contact.name + " on Telegram."
+            : "Could not reach " + contact.name + ": " + (data.errors || []).join("; ") +
+              "\nIf they blocked or deleted the bot, unlink them and send a new invite.");
+    } catch (error) {
+        alert("Could not send the test: " + error.message);
+    }
 }
 
 function randomCode() {
@@ -916,6 +945,7 @@ function telegramRow(contact, index) {
     if (tg && tg.chatId) {
         note.textContent = "Telegram: linked ✓ (" + (tg.telegramName || "Telegram") +
             "). They get SOS alerts automatically.";
+        addButton("Send test alert", "green", () => sendTestAlert(index));
         addButton("Unlink Telegram", "", () => {
             const updated = getSaved("ssw_contacts", []);
             delete updated[index].tg;
@@ -927,8 +957,9 @@ function telegramRow(contact, index) {
     } else if (telegramBot === false) {
         note.textContent = "Telegram alerts are not available right now.";
     } else if (tg && tg.code) {
-        note.textContent = "Telegram: invite created. Send it to " + contact.name +
-            " and ask them to press Start.";
+        note.textContent = "Telegram: waiting for " + contact.name +
+            " to open the invite and press Start. This updates by itself " +
+            "while this page is open. Invites work for 24 hours.";
         const text = inviteText(tg.code);
         addLink("Send invite on WhatsApp", "green",
             "https://wa.me/" + toWhatsAppNumber(contact.phone) +
@@ -995,89 +1026,254 @@ function checkPendingInvites() {
     });
 }
 
-/* Sends the SOS through the server: Telegram to linked contacts,
-   WhatsApp to every contact's phone number. */
-async function sendServerSOS(location) {
-    await loadTelegramConfig();
+/* While Contacts is open, check pending invites every 5 seconds
+   (for up to 15 minutes), so a contact shows as linked by itself. */
+let invitePoll = null;
 
-    const contacts = getSaved("ssw_contacts", []);
-
-    const recipients = contacts
-        .filter(c => c.tg && c.tg.chatId)
-        .map(c => ({ chatId: c.tg.chatId, sig: c.tg.sig }));
-
-    const phones = whatsappEnabled ? contacts.map(c => c.phone) : [];
-
-    if (!recipients.length && !phones.length) return { none: true };
-
-    try {
-        const response = await fetch("/api/sos", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                name: getMyName(), location, recipients, phones, pin: getAppPin()
-            })
-        });
-        const data = await response.json();
-        if (!response.ok) return { error: data.error || "server error" };
-        return data;
-    } catch (error) {
-        return { error: "no internet connection or server unreachable" };
-    }
-}
-
-function describeChannel(label, result) {
-    if (!result) return "";
-    if (result.error) return "⚠ " + label + " failed: " + result.error + ". ";
-    return (result.sent ? "✅ " : "⚠ ") + label + " sent automatically to " +
-        result.sent + " contact" + (result.sent === 1 ? "" : "s") + "." +
-        (result.failed ? " " + result.failed + " could not be reached" +
-            (result.errors && result.errors.length
-                ? " (" + result.errors.join("; ") + ")" : "") + "." : "") + " ";
+function startInvitePolling() {
+    checkPendingInvites();
+    if (invitePoll) return;
+    const started = Date.now();
+    invitePoll = setInterval(() => {
+        const pending = getSaved("ssw_contacts", [])
+            .some(c => c.tg && c.tg.code && !c.tg.chatId);
+        const visible = !document.getElementById("contacts").classList.contains("hidden");
+        if (!pending || !visible || Date.now() - started > 15 * 60 * 1000) {
+            clearInterval(invitePoll);
+            invitePoll = null;
+            return;
+        }
+        checkPendingInvites();
+    }, 5000);
 }
 
 /* SOS */
 
+const LIVE_MS = 60 * 60 * 1000;          // live location lasts one hour
+const LIVE_UPDATE_MS = 20 * 1000;        // move the pin at most every 20 s
+
+/* The active SOS, kept in storage so it survives a page reload:
+   { startedAt, delivered, location, battery, recipients: [{chatId, sig, messageId}] } */
+function getSession() {
+    const s = getSaved("ssw_sos_session", null);
+    return s && Date.now() - s.startedAt < LIVE_MS ? s : null;
+}
+
+function saveSession(s) {
+    if (s) localStorage.setItem("ssw_sos_session", JSON.stringify(s));
+    else localStorage.removeItem("ssw_sos_session");
+}
+
+async function getBattery() {
+    try {
+        if (!navigator.getBattery) return null;
+        const b = await navigator.getBattery();
+        return Math.round(b.level * 100);
+    } catch (e) {
+        return null;
+    }
+}
+
+function setSOSStatus(text) {
+    document.getElementById("sosMessage").textContent = text;
+}
+
 async function sendSOS() {
-    const sosMessage = document.getElementById("sosMessage");
-    sosMessage.textContent = "Getting your location...";
+    setSOSStatus("Getting your location...");
 
-    const location = await getFreshLocation();
+    const [location, battery] = await Promise.all([getFreshLocation(), getBattery()]);
 
-    const record = {
+    const history = getSaved("ssw_history", []);
+    history.unshift({
         date: new Date().toLocaleString(),
         message: "SOS emergency button pressed",
         location: location || "Location not available"
-    };
-
-    const history = getSaved("ssw_history", []);
-    history.unshift(record);
+    });
     localStorage.setItem("ssw_history", JSON.stringify(history));
     displayHistory();
 
-    sosMessage.textContent = "Sending alerts to your contacts...";
+    showSOSActions(buildSOSText(location));
 
-    const text = buildSOSText(location);
-    showSOSActions(text);
-
-    const result = await sendServerSOS(location);
-
-    let status;
-    if (result.none) {
-        status = "No alert was sent automatically: add contacts first.";
-    } else if (result.error) {
-        status = "⚠ Automatic alerts failed: " + result.error + ".";
-    } else {
-        status = describeChannel("WhatsApp", result.whatsapp) +
-                 describeChannel("Telegram", result.telegram);
+    const recipients = linkedRecipients();
+    if (!recipients.length) {
+        setSOSStatus("⚠ No contacts are linked on Telegram, so no alert was sent " +
+            "automatically. Link contacts in Contacts. For now, use the SMS or " +
+            "WhatsApp buttons below. If you are in immediate danger, call 112.");
+        return;
     }
 
-    status += location
-        ? " Your location was included."
-        : " Your location could not be found.";
-    status += " You can also send an SMS or WhatsApp message below. If you are in immediate danger, call 112.";
+    stopLiveTracking();
+    saveSession({ startedAt: Date.now(), delivered: false, location, battery, recipients });
 
-    sosMessage.textContent = status;
+    setSOSStatus("Sending Telegram alerts...");
+    await deliverSOS();
+    startLiveTracking();
+}
+
+/* Sends the alert for the current session; retries until it gets through. */
+let delivering = false;
+let retryTimer = null;
+
+async function deliverSOS() {
+    const session = getSession();
+    if (!session || session.delivered || delivering) return;
+
+    delivering = true;
+    clearTimeout(retryTimer);
+
+    try {
+        const data = await callSOSApi({
+            action: "sos",
+            location: session.location,
+            battery: session.battery,
+            recipients: session.recipients
+        });
+
+        (data.live || []).forEach(pin => {
+            const r = session.recipients.find(x => x.chatId === pin.chatId);
+            if (r) r.messageId = pin.messageId;
+        });
+        session.delivered = true;
+        saveSession(session);
+
+        setSOSStatus(
+            (data.sent ? "✅ SOS sent on Telegram to " + data.sent + " contact" +
+                (data.sent === 1 ? "" : "s") + "." : "⚠ No contact could be reached on Telegram.") +
+            (data.failed ? " " + data.failed + " could not be reached." : "") +
+            (session.location ? "" : " Your location was not available yet; it will be sent as soon as it is found.") +
+            " If you are in immediate danger, call 112."
+        );
+    } catch (error) {
+        if (error.offline) {
+            setSOSStatus("⚠ No internet. Your SOS will be sent automatically as soon " +
+                "as the connection returns. Use the SMS button below now - SMS works " +
+                "without internet. If you are in immediate danger, call 112.");
+        } else {
+            setSOSStatus("⚠ Telegram alert failed: " + error.message + ". Retrying... " +
+                "Use the SMS or WhatsApp buttons below. If you are in immediate danger, call 112.");
+        }
+        retryTimer = setTimeout(deliverSOS, 15000);
+    } finally {
+        delivering = false;
+        updateLiveBox();
+    }
+}
+
+window.addEventListener("online", deliverSOS);
+
+/* LIVE LOCATION */
+
+let liveWatchId = null;
+let liveEndTimer = null;
+let lastLiveSent = 0;
+let liveSending = false;
+
+function startLiveTracking() {
+    const session = getSession();
+    if (!session) return;
+
+    updateLiveBox();
+
+    clearTimeout(liveEndTimer);
+    liveEndTimer = setTimeout(() => {
+        stopLiveTracking();
+        saveSession(null);
+        updateLiveBox();
+        setSOSStatus("Live location sharing ended after 1 hour.");
+    }, session.startedAt + LIVE_MS - Date.now());
+
+    if (!navigator.geolocation || liveWatchId !== null) return;
+
+    liveWatchId = navigator.geolocation.watchPosition(
+        position => {
+            const loc = position.coords.latitude.toFixed(6) + "," +
+                        position.coords.longitude.toFixed(6);
+            localStorage.setItem("ssw_last_location", loc);
+            const s = getSession();
+            if (!s) return;
+            s.location = loc;
+            saveSession(s);
+            sendLiveUpdate();
+        },
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 10000 }
+    );
+}
+
+function stopLiveTracking() {
+    if (liveWatchId !== null) navigator.geolocation.clearWatch(liveWatchId);
+    liveWatchId = null;
+    clearTimeout(liveEndTimer);
+}
+
+async function sendLiveUpdate() {
+    const session = getSession();
+    if (!session || !session.location) return;
+    if (!session.delivered) return deliverSOS();
+    if (liveSending || Date.now() - lastLiveSent < LIVE_UPDATE_MS) return;
+
+    liveSending = true;
+    lastLiveSent = Date.now();
+    try {
+        const data = await callSOSApi({
+            action: "update",
+            location: session.location,
+            recipients: session.recipients
+        });
+        // Contacts who had no pin yet (no location at SOS time) get one now.
+        if (data.live && data.live.length) {
+            const s = getSession();
+            if (s) {
+                data.live.forEach(pin => {
+                    const r = s.recipients.find(x => x.chatId === pin.chatId);
+                    if (r) r.messageId = pin.messageId;
+                });
+                saveSession(s);
+            }
+        }
+        updateLiveBox();
+    } catch (e) {
+        // try again with the next position
+    } finally {
+        liveSending = false;
+    }
+}
+
+function updateLiveBox() {
+    const session = getSession();
+    const box = document.getElementById("liveBox");
+    box.classList.toggle("hidden", !session);
+    if (!session) return;
+
+    const minutesLeft = Math.max(0, Math.round((session.startedAt + LIVE_MS - Date.now()) / 60000));
+    document.getElementById("liveStatus").textContent = session.delivered
+        ? "🔴 SOS active. Your live location is being shared on Telegram for about " +
+          minutesLeft + " more minutes. Keep this page open." +
+          (lastLiveSent ? " Last update: " + new Date(lastLiveSent).toLocaleTimeString() + "." : "")
+        : "🔴 SOS active. Waiting to send your alert...";
+}
+
+async function imSafe() {
+    const session = getSession();
+    if (!session) return updateLiveBox();
+
+    if (!confirm("Send an 'I am safe' message to your contacts and stop sharing your location?")) return;
+
+    try {
+        if (session.delivered) {
+            await callSOSApi({ action: "safe", recipients: session.recipients });
+        }
+        stopLiveTracking();
+        clearTimeout(retryTimer);
+        saveSession(null);
+        updateLiveBox();
+        setSOSStatus(session.delivered
+            ? "✅ Your contacts were told you are safe. Live location sharing has stopped."
+            : "SOS cancelled before it was sent.");
+    } catch (error) {
+        alert("Could not send the 'I am safe' message: " + error.message +
+              ". Please try again when you have internet.");
+    }
 }
 
 /* Current location as "lat,lon"; falls back to the last saved one. */
@@ -1551,11 +1747,20 @@ displayHistory();
 updateNetworkStatus();
 loadKnownDevices();
 document.getElementById("myName").value = getMyName();
-document.getElementById("appPin").value = getAppPin();
 loadTelegramConfig().then(() => {
     displayContacts();
     checkPendingInvites();
 });
+
+setInterval(updateLiveBox, 30000);
+
+/* Resume an SOS that was active when the page was closed or reloaded. */
+if (getSession()) {
+    deliverSOS();
+    startLiveTracking();
+} else {
+    saveSession(null);
+}
 
 </script>
 

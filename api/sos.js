@@ -1,131 +1,173 @@
 // POST /api/sos
 // {
-//   name, location: "lat,lon" | null,
-//   recipients: [{ chatId, sig }],   // linked Telegram contacts
-//   phones: ["98765 43210", ...],    // WhatsApp numbers
-//   pin                              // app access code, needed for WhatsApp
+//   action: "sos" | "update" | "safe" | "test",
+//   name, location: "lat,lon" | null, battery: 0-100 | null,
+//   recipients: [{ chatId, sig, messageId? }]
 // }
-// -> { telegram: { sent, failed } | { error }, whatsapp: { sent, failed, errors } | { error } }
+//
+// sos    -> alert text + a live location pin (1 hour). Returns the pin's
+//           message ids so the page can move it as the person moves.
+// update -> moves the live location pins.
+// safe   -> stops the live pins and tells everyone the person is safe.
+// test   -> a test message, so links can be checked without an SOS.
 
-const {
-    configured, tg, verify, send,
-    whatsappConfigured, pinOk, waNumber, sendWhatsAppTemplate
-} = require("./_lib");
+const { configured, tg, verify, send, notConfigured } = require("./_lib");
 
 const MAX_RECIPIENTS = 20;
+const LIVE_SECONDS = 60 * 60;
+const ACTIONS = ["sos", "update", "safe", "test"];
 
-// Light protection against a stolen access code being used to run up a
-// bill: at most this many WhatsApp SOS requests per minute per instance.
-const WA_REQUESTS_PER_MINUTE = 5;
-const recentWhatsAppRequests = [];
-
-function whatsappRateLimited() {
-    const now = Date.now();
-    while (recentWhatsAppRequests.length && now - recentWhatsAppRequests[0] > 60000) {
-        recentWhatsAppRequests.shift();
-    }
-    if (recentWhatsAppRequests.length >= WA_REQUESTS_PER_MINUTE) return true;
-    recentWhatsAppRequests.push(now);
-    return false;
+function parseLocation(value) {
+    if (typeof value !== "string" ||
+        !/^-?\d{1,2}(\.\d+)?,-?\d{1,3}(\.\d+)?$/.test(value)) return null;
+    const [latitude, longitude] = value.split(",").map(Number);
+    if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+    return { text: value, latitude, longitude };
 }
 
-async function sendTelegram(list, name, location, time) {
-    if (!configured()) return { error: "Telegram alerts are not set up on the server" };
-
+function validRecipients(list) {
     const seen = new Set();
-    const recipients = list.slice(0, MAX_RECIPIENTS).filter(r => {
-        if (!r) return false;
-        const id = String(r.chatId);
-        if (!/^-?\d{1,20}$/.test(id) || seen.has(id) || !verify(id, r.sig)) return false;
-        seen.add(id);
-        return true;
-    });
+    const valid = [];
+    for (const r of (Array.isArray(list) ? list : []).slice(0, MAX_RECIPIENTS)) {
+        if (!r) continue;
+        const chatId = String(r.chatId);
+        if (!/^-?\d{1,20}$/.test(chatId) || seen.has(chatId) || !verify(chatId, r.sig)) continue;
+        seen.add(chatId);
+        valid.push({
+            chatId,
+            messageId: Number.isInteger(r.messageId) ? r.messageId : null
+        });
+    }
+    return valid;
+}
 
-    if (!recipients.length) return { error: "No linked Telegram contacts" };
+function nowIST() {
+    return new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " (IST)";
+}
 
-    const text =
-        "🚨 SOS EMERGENCY 🚨\n" +
+function sosText(name, location, battery) {
+    return "🚨 SOS EMERGENCY 🚨\n" +
         name + " pressed the SOS button in START SAFE WALK and may need help.\n\n" +
         (location
-            ? "📍 Location: https://maps.google.com/?q=" + location + "\n"
+            ? "📍 Location: https://maps.google.com/?q=" + location.text + "\n" +
+              "The live map below follows them for the next hour.\n"
             : "📍 Their location could not be found.\n") +
-        "🕒 " + time + " (IST)\n\n" +
+        (battery !== null ? "🔋 Phone battery: " + battery + "%\n" : "") +
+        "🕒 " + nowIST() + "\n\n" +
         "Call them now. If you cannot reach them, call 112.";
-
-    const results = await Promise.all(recipients.map(async r => {
-        try {
-            await tg("sendMessage", { chat_id: r.chatId, text });
-            if (location) {
-                const [latitude, longitude] = location.split(",").map(Number);
-                await tg("sendLocation", { chat_id: r.chatId, latitude, longitude })
-                    .catch(() => {});
-            }
-            return true;
-        } catch (e) {
-            return false;
-        }
-    }));
-
-    const sent = results.filter(Boolean).length;
-    return { sent, failed: recipients.length - sent };
 }
 
-async function sendWhatsApp(list, pin, name, location, time) {
-    if (!whatsappConfigured()) return { error: "WhatsApp alerts are not set up on the server" };
-    if (!pinOk(pin)) return { error: "wrong or missing app access code" };
-    if (whatsappRateLimited()) return { error: "too many SOS requests, wait a minute" };
-
-    const normalised = list.slice(0, MAX_RECIPIENTS).map(waNumber);
-    const invalid = normalised.filter(n => !n).length;
-    const numbers = [...new Set(normalised.filter(Boolean))];
-
-    if (!numbers.length) return { error: "no valid phone numbers" };
-
-    const where = location
-        ? "https://maps.google.com/?q=" + location
-        : "not available";
-
-    const errors = [];
-    const results = await Promise.all(numbers.map(async number => {
+async function forEach(recipients, fn) {
+    const results = await Promise.all(recipients.map(async r => {
         try {
-            await sendWhatsAppTemplate(number, [name, where, time + " IST"]);
-            return true;
+            return { ok: true, value: await fn(r) };
         } catch (e) {
-            errors.push("+" + number + ": " + e.message);
-            return false;
+            return { ok: false, error: e.message };
         }
     }));
-
-    const sent = results.filter(Boolean).length;
-    return { sent, failed: numbers.length - sent + invalid, errors };
+    return results;
 }
 
 module.exports = async (req, res) => {
     if (req.method !== "POST") return send(res, 405, { error: "Use POST." });
+    if (!configured()) return notConfigured(res);
 
     const body = req.body && typeof req.body === "object" ? req.body : {};
-
+    const action = ACTIONS.includes(body.action) ? body.action : "sos";
     const name = String(body.name || "").trim().slice(0, 40) || "Your contact";
+    const location = parseLocation(body.location);
+    const battery = Number.isInteger(body.battery) && body.battery >= 0 && body.battery <= 100
+        ? body.battery : null;
 
-    const location =
-        typeof body.location === "string" &&
-        /^-?\d{1,2}(\.\d+)?,-?\d{1,3}(\.\d+)?$/.test(body.location)
-            ? body.location
-            : null;
+    const recipients = validRecipients(body.recipients);
+    if (!recipients.length) return send(res, 400, { error: "No linked Telegram contacts." });
 
-    const recipients = Array.isArray(body.recipients) ? body.recipients : [];
-    const phones = Array.isArray(body.phones) ? body.phones : [];
-
-    if (!recipients.length && !phones.length) {
-        return send(res, 400, { error: "No contacts to alert." });
+    if (action === "sos") {
+        const results = await forEach(recipients, async r => {
+            await tg("sendMessage", { chat_id: r.chatId, text: sosText(name, location, battery) });
+            if (!location) return null;
+            try {
+                const pin = await tg("sendLocation", {
+                    chat_id: r.chatId,
+                    latitude: location.latitude,
+                    longitude: location.longitude,
+                    live_period: LIVE_SECONDS
+                });
+                return pin.message_id;
+            } catch (e) {
+                return null;   // the text alert already went out
+            }
+        });
+        const sent = results.filter(x => x.ok).length;
+        return send(res, 200, {
+            sent,
+            failed: recipients.length - sent,
+            live: recipients
+                .map((r, i) => results[i].ok && results[i].value
+                    ? { chatId: r.chatId, messageId: results[i].value } : null)
+                .filter(Boolean)
+        });
     }
 
-    const time = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+    if (action === "update") {
+        if (!location) return send(res, 400, { error: "Missing location." });
+        const results = await forEach(recipients, async r => {
+            if (!r.messageId) {
+                // No pin yet (location was unknown at SOS time): drop one now.
+                const pin = await tg("sendLocation", {
+                    chat_id: r.chatId,
+                    latitude: location.latitude,
+                    longitude: location.longitude,
+                    live_period: LIVE_SECONDS
+                });
+                return { chatId: r.chatId, messageId: pin.message_id };
+            }
+            await tg("editMessageLiveLocation", {
+                chat_id: r.chatId,
+                message_id: r.messageId,
+                latitude: location.latitude,
+                longitude: location.longitude
+            }).catch(e => {
+                // Not moved far enough to count as a change: not a failure.
+                if (!/not modified/i.test(e.message)) throw e;
+            });
+            return null;
+        });
+        return send(res, 200, {
+            updated: results.filter(x => x.ok).length,
+            live: results.filter(x => x.ok && x.value).map(x => x.value)
+        });
+    }
 
-    const [telegram, whatsapp] = await Promise.all([
-        recipients.length ? sendTelegram(recipients, name, location, time) : null,
-        phones.length ? sendWhatsApp(phones, body.pin, name, location, time) : null
-    ]);
+    if (action === "safe") {
+        const results = await forEach(recipients, async r => {
+            if (r.messageId) {
+                await tg("stopMessageLiveLocation", {
+                    chat_id: r.chatId, message_id: r.messageId
+                }).catch(() => {});
+            }
+            await tg("sendMessage", {
+                chat_id: r.chatId,
+                text: "✅ " + name + " has marked themselves SAFE.\n" +
+                      "🕒 " + nowIST() + "\n" +
+                      "Live location sharing has stopped."
+            });
+        });
+        const sent = results.filter(x => x.ok).length;
+        return send(res, 200, { sent, failed: recipients.length - sent });
+    }
 
-    send(res, 200, { telegram, whatsapp });
+    // test
+    const results = await forEach(recipients, r => tg("sendMessage", {
+        chat_id: r.chatId,
+        text: "🔔 Test alert from " + name + " (START SAFE WALK).\n" +
+              "This is only a test, no action is needed. " +
+              "If they press SOS, you will get their alert and live location here."
+    }));
+    const sent = results.filter(x => x.ok).length;
+    send(res, 200, {
+        sent,
+        failed: recipients.length - sent,
+        errors: results.filter(x => !x.ok).map(x => x.error)
+    });
 };
